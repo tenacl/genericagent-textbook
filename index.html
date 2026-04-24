@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>자기 진화형 에이전트 — GenericAgent & 에이전트 설계 원칙</title>
+<style>
+:root{
+  --bg:#080e1c;--sidebar:#0d1428;--panel:#111827;--panel2:#161f35;
+  --text:#e8edf8;--muted:#8892aa;--line:#1e2d4a;
+  --accent:#7c9cff;--green:#4de2c5;--warn:#ffb86b;--red:#ff7070;
+  --dasan:#f5c842;--r:16px;--max:900px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{display:flex;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,"Noto Sans KR",sans-serif;font-size:16px;line-height:1.75}
+#sidebar{width:260px;min-width:260px;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;font-size:13px;}
+#sidebar-header{padding:20px 18px 14px;border-bottom:1px solid var(--line)}
+#sidebar-header h2{font-size:15px;color:#fff;letter-spacing:-.02em}
+#sidebar-header p{color:var(--muted);font-size:12px;margin-top:4px}
+#progress-bar{height:3px;background:var(--line);margin-top:10px;border-radius:99px;overflow:hidden}
+#progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));width:0%;transition:width .4s}
+nav{padding:10px 0 20px}
+.nav-group{padding:6px 18px 2px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.nav-item{display:block;padding:8px 18px;color:var(--muted);text-decoration:none;border-left:2px solid transparent;transition:.15s;cursor:pointer}
+.nav-item:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav-item.active{color:#fff;border-left-color:var(--accent);background:rgba(124,156,255,.08)}
+#main{flex:1;overflow-y:auto;padding:0 0 80px}
+.chapter{max-width:var(--max);margin:0 auto;padding:48px 40px;display:none}
+.chapter.active{display:block}
+.dasan{background:linear-gradient(135deg,rgba(245,200,66,.1),rgba(245,200,66,.04));border:1px solid rgba(245,200,66,.3);border-radius:var(--r);padding:18px 20px;margin:24px 0;}
+.dasan .tag{font-size:12px;color:var(--dasan);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.dasan p{color:#fce9a0;font-size:15px;font-style:italic}
+h1{font-size:28px;letter-spacing:-.03em;color:#fff;margin-bottom:8px}
+h3{font-size:20px;letter-spacing:-.02em;margin:32px 0 10px;color:#fff}
+h4{font-size:16px;color:var(--accent);margin:20px 0 6px}
+p{color:#c8d2e8;margin:10px 0}
+ul,ol{padding-left:20px;color:#c8d2e8}
+li{margin:7px 0}
+b,strong{color:#fff}
+em{color:var(--warn)}
+code{background:rgba(124,156,255,.1);color:var(--accent);padding:2px 6px;border-radius:4px;font-size:14px}
+pre{background:#070d1a;border:1px solid var(--line);border-radius:14px;padding:18px;font-family:ui-monospace,monospace;font-size:13px;color:#d0e4ff;overflow-x:auto;white-space:pre;line-height:1.55;margin:16px 0}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);padding:10px 14px;text-align:left;color:#c5d0ff;border:1px solid var(--line)}
+td{padding:10px 14px;border:1px solid var(--line);color:#c8d2e8;vertical-align:top}
+tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+.practice{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin:24px 0}
+.practice .label{font-size:12px;color:var(--green);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.memo{margin:24px 0}
+.memo .label{font-size:12px;color:var(--dasan);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.memo textarea{width:100%;min-height:100px;background:#0a1022;border:1px solid rgba(245,200,66,.2);border-radius:14px;padding:14px;color:#fce9a0;font-size:14px;font-family:inherit;resize:vertical;outline:none;line-height:1.6}
+.memo textarea:focus{border-color:rgba(245,200,66,.5)}
+.review{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin:28px 0}
+.review .label{font-size:12px;color:var(--accent);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.q{padding:10px 0;border-bottom:1px solid var(--line);color:#c5d0ff;font-size:14px}
+.q:last-child{border-bottom:none}
+.q::before{content:"Q. ";color:var(--accent);font-weight:700}
+.ch-nav{display:flex;justify-content:space-between;margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
+.ch-btn{padding:12px 20px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--text);cursor:pointer;font-size:14px;font-family:inherit;transition:.15s}
+.ch-btn:hover{background:rgba(124,156,255,.15);border-color:rgba(124,156,255,.3)}
+.tip{background:rgba(77,226,197,.06);border:1px solid rgba(77,226,197,.2);border-radius:var(--r);padding:14px 18px;margin:16px 0;font-size:14px;color:var(--green)}
+.warn{background:rgba(255,112,112,.06);border:1px solid rgba(255,112,112,.2);border-radius:var(--r);padding:14px 18px;margin:16px 0;font-size:14px;color:var(--red)}
+@media(max-width:900px){#sidebar{display:none}.chapter{padding:28px 20px}}
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h2>자기 진화형 에이전트</h2>
+    <p>GenericAgent & 에이전트 설계 원칙</p>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav-root">
+    <div class="nav-group">Part 1 — GenericAgent</div>
+    <a class="nav-item" onclick="goto(0)">Ch.1 왜 경량 에이전트인가</a>
+    <a class="nav-item" onclick="goto(1)">Ch.2 자기 진화 메커니즘</a>
+    <a class="nav-item" onclick="goto(2)">Ch.3 계층적 메모리 L0~L4</a>
+    <a class="nav-item" onclick="goto(3)">Ch.4 9가지 원자 도구</a>
+    <div class="nav-group">Part 2 — 에이전트 설계 원칙</div>
+    <a class="nav-item" onclick="goto(4)">Ch.5 Skillify와의 연결</a>
+    <a class="nav-item" onclick="goto(5)">Ch.6 DESIGN.md — 에이전트 친화 설계</a>
+    <a class="nav-item" onclick="goto(6)">Ch.7 Toss PANDA — SSOT 설계</a>
+    <a class="nav-item" onclick="goto(7)">Ch.8 Agent Identity — 신원·권한·감사</a>
+    <a class="nav-item" onclick="goto(8)">Ch.9 조직문화와 에이전트</a>
+    <div class="nav-group">Part 3 — 통합 시각</div>
+    <a class="nav-item" onclick="goto(9)">Ch.10 3개 프레임워크 비교</a>
+    <div class="nav-group">부록</div>
+    <a class="nav-item" onclick="goto(10)">부록 A: 다산 50법 대응표</a>
+    <a class="nav-item" onclick="goto(11)">부록 B: 참고자료</a>
+  </nav>
+</div>
+
+<div id="main">
+
+<!-- Ch.0 -->
+<div class="chapter active" id="ch0">
+<h1>Chapter 1. 왜 경량 에이전트인가</h1>
+<div class="dasan">
+<div class="tag">🏛️ 여박총피법 如剝蔥皮</div>
+<p>"왜 경량인가? 그 왜를 한 겹 더 파고들어야 핵심이 보인다."</p>
+</div>
+
+<h3>기존 프레임워크의 문제</h3>
+<p>자율형 AI 에이전트는 오래전부터 논의됐지만 실제로 쓰기 어려웠다. 이유는 세 가지:</p>
+<ul>
+<li><b>수십만 줄의 코드 기반</b> — 설치와 이해 자체가 장벽</li>
+<li><b>수십만 컨텍스트 토큰 소비</b> — 비용이 폭발적으로 늘어남</li>
+<li><b>느린 반응 속도</b> — 실무 적용에 너무 무거움</li>
+</ul>
+
+<h3>GenericAgent의 핵심 철학</h3>
+<p><em>"최소한의 코드로 최대한의 능력"</em></p>
+<ul>
+<li>핵심 코드: <b>약 3,300줄</b></li>
+<li>에이전트 루프: <b>약 100줄</b></li>
+<li>컨텍스트 윈도우: <b>30K 토큰 이하</b></li>
+<li>경쟁 프레임워크 대비 토큰 소비: <b>6배 절감</b></li>
+</ul>
+
+<p>사전에 모든 기능을 코드에 내장하는 대신, <b>실제 작업 수행 과정에서 스스로 능력을 성장</b>시킨다. 성공한 실행 경로를 스킬로 결정화(crystallize)해 재사용한다.</p>
+
+<div class="practice">
+<div class="label">🔍 비교로 이해하기 (피차비대법)</div>
+<table>
+<tr><th></th><th>기존 프레임워크</th><th>GenericAgent</th></tr>
+<tr><td><b>설계 방식</b></td><td>모든 기능을 사전 내장</td><td>3,300줄 시드 → 작업하며 성장</td></tr>
+<tr><td><b>토큰 소비</b></td><td>수십만</td><td>30K 이하 (6배 절감)</td></tr>
+<tr><td><b>스킬</b></td><td>코드로 하드코딩</td><td>작업 경험에서 결정화</td></tr>
+<tr><td><b>성장</b></td><td>버전 업데이트 필요</td><td>사용할수록 자동 성장</td></tr>
+</table>
+</div>
+
+<h3>반대로 생각하면?</h3>
+<p>만약 에이전트가 자기 진화를 하지 않는다면? — 개발자가 모든 상황을 사전에 예측해 코드로 박아야 한다. 하지만 현실 세계는 예측 불가능하다. 경량 + 자기 진화는 이 딜레마를 해결하는 설계 선택이다.</p>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내가 쓰는 에이전트 시스템은 얼마나 무거운가? 3,300줄로 시작한다면 무엇을 남기고 무엇을 버릴까?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">GenericAgent가 기존 프레임워크 대비 토큰을 6배 절감하는 핵심 메커니즘은?</div>
+<div class="q">"결정화(crystallize)"란 구체적으로 무슨 의미인가?</div>
+<div class="q">"최소한의 코드로 최대한의 능력"이 가능한 이유는?</div>
+</div>
+
+<div class="ch-nav">
+<span></span>
+<button class="ch-btn" onclick="goto(1)">다음 → 자기 진화 메커니즘</button>
+</div>
+</div>
+
+<!-- Ch.1 -->
+<div class="chapter" id="ch1">
+<h1>Chapter 2. 자기 진화 메커니즘</h1>
+<div class="dasan">
+<div class="tag">🏛️ 거일반삼법 擧一反三</div>
+<p>"하나를 해결하면 세 가지로 확장하라. 성공 경로 하나가 스킬이 된다."</p>
+</div>
+
+<h3>자기 진화 루프</h3>
+<pre>[새로운 작업]
+  → [자율 탐색: 의존성 설치, 스크립트 작성, 디버깅/검증]
+  → [실행 경로를 스킬로 결정화]
+  → [메모리 레이어에 저장]
+  → [유사 작업 발생 시 즉시 재활용]</pre>
+
+<p>에이전트는 새로운 작업을 만나면 <b>탐색하고 실험하며 스스로 해결책</b>을 찾는다. 성공하면 그 경로를 재사용 가능한 스킬로 변환해 저장한다. 다음에 비슷한 작업이 오면 처음부터 다시 하지 않고 저장된 스킬을 즉시 활용한다.</p>
+
+<h3>Skillify와의 근본적 차이</h3>
+<table>
+<tr><th></th><th>GenericAgent</th><th>Skillify (Garry Tan)</th></tr>
+<tr><td><b>스킬 생성 주체</b></td><td>에이전트 자동 생성</td><td>인간이 실패를 보고 수동 생성</td></tr>
+<tr><td><b>트리거</b></td><td>성공한 실행 경로</td><td>실패 발생 시</td></tr>
+<tr><td><b>테스트</b></td><td>없음 (자동 결정화)</td><td>10단계 체크리스트 필수</td></tr>
+<tr><td><b>거버넌스</b></td><td>에이전트 자율</td><td>인간 감독자 필수</td></tr>
+<tr><td><b>장점</b></td><td>자동화, 빠름</td><td>신뢰성, 재현 가능성</td></tr>
+</table>
+
+<div class="tip">💡 핵심 질문: GenericAgent의 자동 결정화는 Skillify의 10단계를 건너뛴다. 이것이 장점인가, 위험인가?</div>
+
+<h3>실제 활용 사례 (공식 데모)</h3>
+<ul>
+<li>앱을 통한 음식 배달 주문 (네비게이션 + 결제 자동화)</li>
+<li>기술 지표(EXPMA 골든 크로스) 기반 주식 스크리닝</li>
+<li>주기적 요약 포함 자율 웹 탐색</li>
+<li>Android ADB를 통한 알리페이 지출 추적</li>
+</ul>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="자동 결정화(자율)와 수동 Skillify(인간 감독) 중 어느 쪽이 더 신뢰할 수 있는가? 어떤 상황에서 각각이 더 적합한가?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">GenericAgent의 자기 진화 루프 4단계를 순서대로 말할 수 있는가?</div>
+<div class="q">GenericAgent와 Skillify의 스킬 생성 방식의 근본적 차이는?</div>
+<div class="q">자동 결정화의 잠재적 위험은 무엇인가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(0)">← 이전</button>
+<button class="ch-btn" onclick="goto(2)">다음 → 계층적 메모리</button>
+</div>
+</div>
+
+<!-- Ch.2 -->
+<div class="chapter" id="ch2">
+<h1>Chapter 3. 계층적 메모리 L0~L4</h1>
+<div class="dasan">
+<div class="tag">🏛️ 휘분류취법 彙分類聚</div>
+<p>"모아서 나누고, 분류하여 다시 모아라. 5단계 메모리는 분류의 정수다."</p>
+</div>
+
+<h3>왜 계층적 메모리가 필요한가</h3>
+<p>Long-horizon 에이전트의 근본 문제: 상호작용이 길어질수록 도구 설명, 검색된 기억, 환경 피드백이 쌓이면서 <b>실제 필요한 정보가 밀려난다</b>. GenericAgent는 계층적 메모리로 이 문제를 해결한다.</p>
+
+<h3>5단계 메모리 구조</h3>
+<table>
+<tr><th>레이어</th><th>이름</th><th>내용</th><th>비유</th></tr>
+<tr><td><b>L0</b></td><td>메타 규칙</td><td>핵심 행동 지침, 시스템 제약</td><td>DNA / 헌법</td></tr>
+<tr><td><b>L1</b></td><td>인사이트 인덱스</td><td>빠른 라우팅을 위한 최소 색인</td><td>목차 / 색인</td></tr>
+<tr><td><b>L2</b></td><td>전역 사실</td><td>장기 운용 중 축적된 안정적 지식</td><td>교과서 / 백과사전</td></tr>
+<tr><td><b>L3</b></td><td>작업 스킬/SOP</td><td>특정 작업 유형의 재사용 워크플로우</td><td>업무 매뉴얼 / 레시피</td></tr>
+<tr><td><b>L4</b></td><td>세션 아카이브</td><td>완료된 세션에서 증류된 기록</td><td>일지 / 경험담</td></tr>
+</table>
+
+<h3>Skillify와의 대응</h3>
+<p>GenericAgent L3(작업 스킬/SOP)은 Skillify의 SKILL.md와 직접 대응한다. 차이는:</p>
+<ul>
+<li>GenericAgent L3: 에이전트가 자율적으로 생성, 테스트 없음</li>
+<li>Skillify SKILL.md: 인간이 실패에서 추출, 10단계 검증 필수</li>
+</ul>
+
+<div class="tip">💡 GenericAgent L1(인사이트 인덱스)은 Skillify의 resolver trigger와 같은 역할 — 어떤 작업에 어떤 스킬을 써야 하는지 빠르게 라우팅한다.</div>
+
+<h3>토큰 효율성의 비밀</h3>
+<p>전체 메모리를 컨텍스트에 로드하지 않는다. L1 인덱스로 <b>필요한 레이어만 선택적으로 로드</b>한다. 필요한 것만 꺼내고, 나머지는 외부 저장소에 유지. 이것이 30K 토큰으로 충분한 이유다.</p>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내 에이전트/시스템의 메모리 구조는? L0~L4 각각에 해당하는 것이 있는가? 없다면 어디가 가장 취약한가?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">L1 인사이트 인덱스가 토큰 효율성에 기여하는 방식을 설명할 수 있는가?</div>
+<div class="q">L3 작업 스킬과 Skillify SKILL.md의 핵심 차이는 무엇인가?</div>
+<div class="q">Long-horizon 에이전트에서 컨텍스트 오염(context poisoning)이란 무엇인가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(1)">← 이전</button>
+<button class="ch-btn" onclick="goto(3)">다음 → 9가지 원자 도구</button>
+</div>
+</div>
+
+<!-- Ch.3 -->
+<div class="chapter" id="ch3">
+<h1>Chapter 4. 9가지 원자 도구</h1>
+<div class="dasan">
+<div class="tag">🏛️ 축기견초법 築基堅礎</div>
+<p>"기초를 단단히 쌓아라. 9가지 원자 도구가 모든 능력의 기반이다."</p>
+</div>
+
+<h3>핵심 개념: 원자 도구</h3>
+<p>GenericAgent는 <b>9가지 최소 원자 도구</b>만으로 시스템 수준의 컴퓨터 제어를 달성한다. 복잡한 고수준 API 대신, 가장 작고 조합 가능한 단위로 설계했다.</p>
+
+<pre>tools = {
+    "code_run":                  "임의의 코드 실행",
+    "file_read":                 "파일 내용 읽기",
+    "file_write":                "파일에 쓰기",
+    "file_patch":                "기존 파일 수정",
+    "web_scan":                  "웹 콘텐츠 인식",
+    "web_execute_js":            "브라우저 동작 제어",
+    "ask_user":                  "인간 검증 요청",
+    "update_working_checkpoint": "세션 내 컨텍스트 저장",
+    "start_long_term_update":    "세션 간 경험 축적",
+}</pre>
+
+<h3>도구 분류</h3>
+<table>
+<tr><th>분류</th><th>도구</th><th>역할</th></tr>
+<tr><td><b>실행</b></td><td>code_run</td><td>임의 코드 실행 (Latent → Deterministic 전환)</td></tr>
+<tr><td><b>파일 시스템</b></td><td>file_read, file_write, file_patch</td><td>데이터 영속화</td></tr>
+<tr><td><b>웹/브라우저</b></td><td>web_scan, web_execute_js</td><td>로그인 세션 유지 브라우저 자동화</td></tr>
+<tr><td><b>인간 루프</b></td><td>ask_user</td><td>불확실한 판단 → 인간에게 위임</td></tr>
+<tr><td><b>메모리</b></td><td>update_working_checkpoint, start_long_term_update</td><td>세션 내/세션 간 경험 축적</td></tr>
+</table>
+
+<p>주목할 것: <code>ask_user</code>는 에이전트가 <b>스스로 불확실성을 인식</b>하고 인간에게 검증을 요청하는 도구다. 자율성과 인간 감독을 함께 설계에 포함시킨 것.</p>
+
+<div class="practice">
+<div class="label">🛠️ 실습 (정과실천법)</div>
+<p>9가지 도구로 다음 작업을 어떻게 분해할지 생각해보자:<br>"매일 오전 9시에 뉴스 5개를 수집해서 요약하고 파일에 저장하라"</p>
+<textarea style="width:100%;min-height:140px;background:#0a1022;border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--text);font-size:14px;font-family:ui-monospace,monospace;resize:vertical" placeholder="1. web_scan: ...
+2. code_run: ...
+3. file_write: ...
+..."></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">원자 도구 9개 중 "인간 루프"에 해당하는 것은 무엇이고, 왜 중요한가?</div>
+<div class="q">code_run이 Skillify의 "결정론적 코드"와 어떻게 연결되는가?</div>
+<div class="q">start_long_term_update가 없다면 어떤 문제가 생기는가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(2)">← 이전</button>
+<button class="ch-btn" onclick="goto(4)">다음 → Skillify와의 연결</button>
+</div>
+</div>
+
+<!-- Ch.4 -->
+<div class="chapter" id="ch4">
+<h1>Chapter 5. Skillify와의 연결</h1>
+<div class="dasan">
+<div class="tag">🏛️ 촉류방통법 觸類旁通</div>
+<p>"유사한 것끼리 묶어 확장하라. GenericAgent와 Skillify는 같은 문제를 다른 각도에서 푼다."</p>
+</div>
+
+<h3>공통 문제 의식</h3>
+<p>두 시스템 모두 같은 문제를 해결하려 한다: <b>"에이전트가 배운 것을 어떻게 영구화하는가?"</b></p>
+<p>그런데 접근 방식이 정반대다:</p>
+
+<table>
+<tr><th>항목</th><th>GenericAgent</th><th>Skillify / GBrain</th></tr>
+<tr><td><b>학습 방향</b></td><td>성공 → 스킬화</td><td>실패 → 스킬화</td></tr>
+<tr><td><b>자동화 수준</b></td><td>완전 자동 결정화</td><td>인간이 수동으로 10단계</td></tr>
+<tr><td><b>검증</b></td><td>없음 (결정화 즉시)</td><td>Unit + Integration + LLM eval</td></tr>
+<tr><td><b>중복 제거</b></td><td>없음 (에이전트 판단)</td><td>DRY audit 자동화</td></tr>
+<tr><td><b>라우팅</b></td><td>L1 인덱스 (자율)</td><td>AGENTS.md + Resolver eval</td></tr>
+<tr><td><b>품질 보증</b></td><td>경험 기반 자연 도태</td><td>구조적 gate keeping</td></tr>
+</table>
+
+<h3>Hermes Agent와의 관계</h3>
+<p>Garry Tan이 말한 Hermes Agent(Nous Research)도 비슷한 위치에 있다:</p>
+<ul>
+<li><b>Hermes</b>: 에이전트가 자율적으로 스킬 생성/패치/삭제. 잘 만들어짐. 그러나 테스트 없음.</li>
+<li><b>GenericAgent</b>: 성공 경로를 자동 결정화. 경량. 그러나 테스트 없음.</li>
+<li><b>GBrain</b>: 검증 레이어. 두 시스템이 만든 스킬에 품질 gate를 씌운다.</li>
+</ul>
+
+<div class="tip">💡 통합 공식: <b>자율 생성(GenericAgent/Hermes) + 구조적 검증(GBrain/Skillify) = 신뢰할 수 있는 자기 진화</b></div>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내 에이전트 시스템은 어느 쪽에 더 가까운가? 자율 생성 쪽이 빠르지만 신뢰성은? 검증 쪽이 안전하지만 오버헤드는?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">GenericAgent와 Skillify의 스킬 학습 방향이 왜 반대인가?</div>
+<div class="q">"자율 생성 + 구조적 검증" 조합이 필요한 이유는?</div>
+<div class="q">테스트 없는 자동 결정화의 장기적 위험을 구체적으로 말할 수 있는가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(3)">← 이전</button>
+<button class="ch-btn" onclick="goto(5)">다음 → DESIGN.md</button>
+</div>
+</div>
+
+<!-- Ch.5 -->
+<div class="chapter" id="ch5">
+<h1>Chapter 6. DESIGN.md — 에이전트 친화 설계 명세</h1>
+<div class="dasan">
+<div class="tag">🏛️ 선정문목법 先定門目</div>
+<p>"목차와 구조를 먼저 세운다. DESIGN.md는 에이전트를 위한 사전 구조 설계다."</p>
+</div>
+
+<h3>DESIGN.md란?</h3>
+<p>Google이 제안한 레포 수준의 설계 명세 포맷. CLAUDE.md, AGENTS.md의 연장선에서, <b>에이전트가 코드베이스를 이해하고 작업하기 위해 필요한 모든 맥락을 담는 단일 파일</b>이다.</p>
+
+<h3>포함 내용</h3>
+<table>
+<tr><th>섹션</th><th>내용</th></tr>
+<tr><td><b>아키텍처 개요</b></td><td>시스템이 어떻게 생겼는지, 주요 컴포넌트</td></tr>
+<tr><td><b>설계 결정</b></td><td>왜 이렇게 만들었는지, ADR(Architecture Decision Records)</td></tr>
+<tr><td><b>작업 가이드</b></td><td>어디를 수정하면 되는지, 어떤 파일이 관련되는지</td></tr>
+<tr><td><b>금지/주의 사항</b></td><td>에이전트가 건드리면 안 되는 부분</td></tr>
+<tr><td><b>테스트 방법</b></td><td>어떻게 검증하는지</td></tr>
+</table>
+
+<h3>에이전트 친화 설계의 핵심</h3>
+<p>에이전트가 코드베이스에서 작업할 때 가장 자주 하는 실수: <b>맥락 없이 추론</b>하는 것. "왜 이렇게 됐지?" 대신 "그냥 바꿔보자"로 접근하면 기존 설계를 파괴한다.</p>
+<p>DESIGN.md는 에이전트에게 "이 코드의 의도"를 사전에 알려준다. 에이전트가 스스로 추론해야 하는 영역을 줄여 결정론적 판단 영역을 넓힌다.</p>
+
+<div class="tip">💡 DESIGN.md = GenericAgent의 L0(메타 규칙) + L2(전역 사실)를 코드베이스 수준에서 인간이 직접 작성한 것</div>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내 프로젝트에 DESIGN.md에 해당하는 문서가 있는가? 없다면 에이전트에게 어떤 맥락이 가장 먼저 필요할까?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">DESIGN.md가 없을 때 에이전트가 저지르는 실수의 패턴은?</div>
+<div class="q">DESIGN.md와 GenericAgent L0/L2의 관계를 설명할 수 있는가?</div>
+<div class="q">DESIGN.md를 쓰는 것이 Skillify의 어떤 단계와 비슷한가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(4)">← 이전</button>
+<button class="ch-btn" onclick="goto(6)">다음 → Toss PANDA</button>
+</div>
+</div>
+
+<!-- Ch.6 -->
+<div class="chapter" id="ch6">
+<h1>Chapter 7. Toss PANDA — SSOT와 Agentic Loop 설계</h1>
+<div class="dasan">
+<div class="tag">🏛️ 조례최중법 條例最重</div>
+<p>"규칙을 먼저 정한다. SSOT(단일 진실 원천)는 모든 에이전트 데이터의 규칙이다."</p>
+</div>
+
+<h3>Toss PANDA란?</h3>
+<p>토스플레이스의 데이터봇 프레임워크. 수백 개의 사내 데이터 소스를 에이전트가 자율적으로 쿼리할 수 있도록 설계한 시스템이다.</p>
+
+<h3>핵심 설계 원칙: SSOT</h3>
+<p><b>SSOT(Single Source of Truth)</b> — 모든 데이터에 하나의 권위 있는 원천만 존재해야 한다. 에이전트가 여러 소스에서 같은 데이터를 가져올 때 발생하는 불일치를 구조적으로 차단한다.</p>
+
+<table>
+<tr><th>문제</th><th>SSOT 없을 때</th><th>SSOT 있을 때</th></tr>
+<tr><td><b>데이터 일관성</b></td><td>소스마다 다른 값</td><td>항상 같은 값</td></tr>
+<tr><td><b>에이전트 판단</b></td><td>"어느 소스가 맞지?"</td><td>무조건 SSOT 참조</td></tr>
+<tr><td><b>디버깅</b></td><td>어디서 틀렸는지 추적 불가</td><td>SSOT 추적만 하면 됨</td></tr>
+</table>
+
+<h3>용어 체계와 테이블 선택 로직</h3>
+<p>PANDA의 또 다른 핵심: <b>용어 체계(ontology)</b>. 에이전트가 "매출"이라는 단어를 만났을 때 어떤 테이블의 어떤 컬럼을 써야 하는지 명확히 정의해야 한다.</p>
+<ul>
+<li>"거래액" vs "매출" vs "정산액" — 같은 말처럼 보이지만 다른 테이블</li>
+<li>용어 체계가 없으면 에이전트가 매번 추론해야 함 → 불일치 발생</li>
+<li>용어 체계 = Latent 영역의 판단을 Deterministic 영역으로 이동</li>
+</ul>
+
+<h3>Agentic Loop 설계 포인트</h3>
+<p>PANDA의 에이전트 루프 설계 교훈:</p>
+<ol>
+<li>쿼리 의도 파악 → 용어 체계 매핑</li>
+<li>SSOT 테이블 선택 (결정론적)</li>
+<li>쿼리 실행 + 결과 검증</li>
+<li>불확실하면 ask_user (인간 루프)</li>
+</ol>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내 에이전트 시스템에서 '용어 혼동'이 발생하는 영역이 있는가? SSOT가 없어서 에이전트가 추론하고 있는 곳은?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">SSOT가 없을 때 에이전트에서 발생하는 구체적 문제는?</div>
+<div class="q">용어 체계(ontology)가 Skillify의 어떤 개념과 연결되는가?</div>
+<div class="q">PANDA의 agentic loop에서 "결정론적" 단계와 "latent" 단계를 구분할 수 있는가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(5)">← 이전</button>
+<button class="ch-btn" onclick="goto(7)">다음 → Agent Identity</button>
+</div>
+</div>
+
+<!-- Ch.7 -->
+<div class="chapter" id="ch7">
+<h1>Chapter 8. Agent Identity — 신원·권한·감사</h1>
+<div class="dasan">
+<div class="tag">🏛️ 공심공안법 公心公眼</div>
+<p>"선입견을 배제하고 공평하게 진실을 추구하라. 에이전트 신원 관리는 편의보다 원칙이 먼저다."</p>
+</div>
+
+<h3>시장 신호</h3>
+<p>대규모 에이전트 운영에서 핵심 축이 이동하고 있다: <b>모델 성능 → 신원·권한·감사</b>.</p>
+<p>"어떤 에이전트가 이 작업을 했는가? 그 에이전트는 누가 승인했는가? 추적 가능한가?" — 이 질문에 답하지 못하면 기업 환경에서 에이전트를 신뢰할 수 없다.</p>
+
+<h3>Agent Identity 3대 축</h3>
+<table>
+<tr><th>축</th><th>내용</th><th>없으면?</th></tr>
+<tr><td><b>신원 (Identity)</b></td><td>에이전트마다 고유 ID, 역할, 소유자</td><td>누가 뭘 했는지 모름</td></tr>
+<tr><td><b>권한 (Authority)</b></td><td>최소 권한 원칙, 명시적 허용 목록</td><td>에이전트가 뭐든 할 수 있음</td></tr>
+<tr><td><b>감사 (Audit)</b></td><td>모든 행동 로그, 개별 revoke 가능</td><td>문제 생겨도 추적 불가</td></tr>
+</table>
+
+<h3>WEF 4 Pillars와의 연결</h3>
+<p>Agent Identity는 WEF가 제시한 4 Pillars의 3번째(Risk Assessment)와 4번째(Progressive Governance)에 직접 연결된다:</p>
+<ul>
+<li>Risk: 고권한 에이전트는 더 강한 신원 검증 필요</li>
+<li>Governance: baseline = 모든 에이전트 행동에 ID 태깅 + 실시간 모니터링</li>
+</ul>
+
+<div class="warn">⚠️ Shadow IT 에이전트: 승인 없이 배포된 에이전트는 신원이 없다. 추적 불가, revoke 불가. 기업의 가장 큰 에이전트 보안 리스크.</div>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내 에이전트들은 각각 고유한 신원이 있는가? 권한이 명시적으로 정의되어 있는가? 로그가 남는가?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">에이전트 신원 관리의 3대 축을 기억하고 있는가?</div>
+<div class="q">"Shadow IT 에이전트"가 왜 기업의 핵심 보안 리스크인가?</div>
+<div class="q">GenericAgent의 ask_user 도구가 Agent Identity와 어떻게 연결되는가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(6)">← 이전</button>
+<button class="ch-btn" onclick="goto(8)">다음 → 조직문화와 에이전트</button>
+</div>
+</div>
+
+<!-- Ch.8 -->
+<div class="chapter" id="ch8">
+<h1>Chapter 9. 조직문화와 에이전트</h1>
+<div class="dasan">
+<div class="tag">🏛️ 속중득운법 俗中得韻</div>
+<p>"단순한 작업에도 의미를 부여하라. 에이전트 운영도 결국 조직 문화의 연장이다."</p>
+</div>
+
+<h3>핵심 통찰</h3>
+<p>브런치 글의 핵심 주장: <b>"문화는 반복 행동이 굳어진 것이다."</b> HR, 리더, 구성원이 각자의 역할을 일관되게 수행할 때 문화가 형성된다.</p>
+
+<p>에이전트 시스템에 적용하면:</p>
+<ul>
+<li>에이전트의 반복 행동 = 스킬 (SKILL.md에 고정)</li>
+<li>에이전트의 문화 = 메타 규칙 (GenericAgent L0, AGENTS.md)</li>
+<li>에이전트의 성장 = 경험 축적 (L4 세션 아카이브, Skillify)</li>
+</ul>
+
+<h3>역할 분담의 원칙</h3>
+<table>
+<tr><th>사람 조직</th><th>에이전트 조직</th></tr>
+<tr><td>HR — 채용 기준, 온보딩 프로세스</td><td>Agent Card, 온보딩 시퀀스</td></tr>
+<tr><td>리더 — 방향 설정, 우선순위</td><td>AGENTS.md, resolver 설계</td></tr>
+<tr><td>구성원 — 실행, 피드백</td><td>에이전트 실행, LLM eval</td></tr>
+<tr><td>성과 평가</td><td>Skillify eval, check-resolvable</td></tr>
+<tr><td>승진 기준</td><td>권한 승격 게이트</td></tr>
+</table>
+
+<h3>반복 행동이 만드는 것</h3>
+<p>좋은 에이전트 조직 문화의 징표:</p>
+<ol>
+<li>실패가 나오면 누군가 자연스럽게 Skillify를 시작한다</li>
+<li>새 에이전트 추가 전 Agent Card 작성이 기본값이 된다</li>
+<li>check-resolvable이 주기적으로 돌아간다</li>
+<li>ask_user가 적절하게 호출된다 (너무 많지도, 너무 적지도 않게)</li>
+</ol>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="내 에이전트 운영에서 '문화'로 굳어진 반복 행동이 있는가? 좋은 것과 나쁜 것을 구분해보자."></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">"문화는 반복 행동이 굳어진 것"이라는 주장을 에이전트 시스템에 적용하면?</div>
+<div class="q">사람 조직의 HR/리더/구성원 역할이 에이전트 시스템에서 어떻게 대응하는가?</div>
+<div class="q">에이전트 조직에서 "좋은 문화"의 구체적 징표 4가지는?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(7)">← 이전</button>
+<button class="ch-btn" onclick="goto(9)">다음 → 3개 프레임워크 비교</button>
+</div>
+</div>
+
+<!-- Ch.9 -->
+<div class="chapter" id="ch9">
+<h1>Chapter 10. 3개 프레임워크 통합 비교</h1>
+<div class="dasan">
+<div class="tag">🏛️ 피차비대법 彼此比對</div>
+<p>"비교하여 대조하라. 차이를 알아야 선택할 수 있다."</p>
+</div>
+
+<h3>전체 지형도</h3>
+<table>
+<tr><th>항목</th><th>GenericAgent</th><th>GBrain / Skillify</th><th>Hermes Agent</th></tr>
+<tr><td><b>핵심 철학</b></td><td>경량 + 자기 진화</td><td>실패 → 영구 구조</td><td>자율 스킬 관리</td></tr>
+<tr><td><b>스킬 생성</b></td><td>성공 경로 자동 결정화</td><td>인간이 수동 10단계</td><td>에이전트 자율 생성</td></tr>
+<tr><td><b>테스트</b></td><td>없음</td><td>필수 (3계층)</td><td>없음</td></tr>
+<tr><td><b>메모리</b></td><td>L0~L4 계층</td><td>SKILL.md + Brain filing</td><td>MEMORY.md (2200자 제한)</td></tr>
+<tr><td><b>라우팅</b></td><td>L1 인덱스 자율</td><td>Resolver + eval</td><td>Progressive disclosure</td></tr>
+<tr><td><b>거버넌스</b></td><td>약함</td><td>강함 (DRY audit, resolver eval)</td><td>중간</td></tr>
+<tr><td><b>토큰 효율</b></td><td>매우 높음 (30K)</td><td>중간</td><td>높음</td></tr>
+<tr><td><b>설치 복잡도</b></td><td>낮음 (pip 2개)</td><td>중간</td><td>중간</td></tr>
+</table>
+
+<h3>언제 어떤 걸 쓸까</h3>
+<table>
+<tr><th>상황</th><th>추천</th></tr>
+<tr><td>빠르게 에이전트 프로토타입 만들기</td><td>GenericAgent</td></tr>
+<tr><td>프로덕션 에이전트 운영 (신뢰성 필요)</td><td>GBrain + Skillify</td></tr>
+<tr><td>에이전트가 스스로 새 스킬을 발견하게 하고 싶다</td><td>Hermes + GBrain</td></tr>
+<tr><td>토큰 비용 절감이 최우선</td><td>GenericAgent</td></tr>
+<tr><td>에이전트가 "실수하면 안 되는" 도메인 (금융, 의료)</td><td>Skillify + 강한 거버넌스</td></tr>
+</table>
+
+<h3>이 교재의 핵심 메시지</h3>
+<p>모델 자체의 성능보다 <b>구조화된 지식 / 규칙 / 거버넌스 / 운영 습관</b>이 실제 성과를 만든다. GenericAgent가 3,300줄로 큰 프레임워크를 이길 수 있는 이유도, Skillify가 $160M 프레임워크보다 더 안정적인 에이전트를 만드는 이유도 같다: <b>올바른 구조가 올바른 행동을 강제한다.</b></p>
+
+<div class="memo">
+<div class="label">📝 내 생각 쓰기 (수사차록법)</div>
+<textarea placeholder="세 프레임워크 중 내 상황에 가장 맞는 것은? 지금 당장 내 에이전트 시스템에 적용할 수 있는 것 하나는?"></textarea>
+</div>
+
+<div class="review">
+<div class="label">🔁 다시 확인 (반복참정법)</div>
+<div class="q">GenericAgent가 토큰 효율이 높은 핵심 이유 두 가지는?</div>
+<div class="q">프로덕션 환경에서 GenericAgent만 쓰면 안 되는 이유는?</div>
+<div class="q">"모델보다 구조"라는 주장을 구체적 사례로 설명할 수 있는가?</div>
+</div>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(8)">← 이전</button>
+<button class="ch-btn" onclick="goto(10)">다음 → 부록 A</button>
+</div>
+</div>
+
+<!-- 부록 A -->
+<div class="chapter" id="ch10">
+<h1>부록 A: 다산 50법 대응표</h1>
+<table>
+<tr><th>원칙</th><th>한자</th><th>이 교재에서의 적용</th></tr>
+<tr><td>여박총피법</td><td>如剝蔥皮</td><td>Ch.1 — 경량 에이전트가 필요한 이유를 한 겹씩 파기</td></tr>
+<tr><td>거일반삼법</td><td>擧一反三</td><td>Ch.2 — 성공 경로 하나가 여러 스킬로 확장</td></tr>
+<tr><td>휘분류취법</td><td>彙分類聚</td><td>Ch.3 — L0~L4 계층적 메모리 분류 체계</td></tr>
+<tr><td>축기견초법</td><td>築基堅礎</td><td>Ch.4 — 9가지 원자 도구가 모든 능력의 기반</td></tr>
+<tr><td>촉류방통법</td><td>觸類旁通</td><td>Ch.5 — GenericAgent와 Skillify를 묶어 확장</td></tr>
+<tr><td>선정문목법</td><td>先定門目</td><td>Ch.6 — DESIGN.md는 에이전트를 위한 사전 구조</td></tr>
+<tr><td>조례최중법</td><td>條例最重</td><td>Ch.7 — SSOT가 모든 데이터의 규칙</td></tr>
+<tr><td>공심공안법</td><td>公心公眼</td><td>Ch.8 — 에이전트 신원 관리는 편의보다 원칙</td></tr>
+<tr><td>속중득운법</td><td>俗中得韻</td><td>Ch.9 — 에이전트 운영도 조직 문화의 연장</td></tr>
+<tr><td>피차비대법</td><td>彼此比對</td><td>Ch.10 — 3개 프레임워크 비교 대조표</td></tr>
+<tr><td>실사구시법</td><td>實事求是</td><td>전체 — 사실 기반, 본문 출처 명시</td></tr>
+<tr><td>반복참정법</td><td>反覆參訂</td><td>전체 — 매 챕터 확인 질문 3개</td></tr>
+<tr><td>수사차록법</td><td>隨思箚錄</td><td>전체 — 매 챕터 textarea 메모</td></tr>
+<tr><td>강구실용법</td><td>講究實用</td><td>전체 — 실제 코드와 실제 사례 중심</td></tr>
+<tr><td>변례창신법</td><td>變例創新</td><td>Ch.5 — 기존 패턴 참고하되 통합 시각 제시</td></tr>
+</table>
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(9)">← 이전</button>
+<button class="ch-btn" onclick="goto(11)">다음 → 부록 B</button>
+</div>
+</div>
+
+<!-- 부록 B -->
+<div class="chapter" id="ch11">
+<h1>부록 B: 참고자료 & 학습 로드맵</h1>
+
+<h3>핵심 출처</h3>
+<table>
+<tr><th>출처</th><th>핵심 내용</th><th>링크</th></tr>
+<tr><td>GenericAgent (PyTorchKR)</td><td>자기 진화형 에이전트, L0~L4 메모리, 9가지 원자 도구</td><td><a href="https://discuss.pytorch.kr/t/genericagent-3-300-llm/9850" style="color:var(--accent)">PyTorchKR</a></td></tr>
+<tr><td>arXiv:2604.17091</td><td>GenericAgent 기술 보고서</td><td><a href="https://arxiv.org/abs/2604.17091" style="color:var(--accent)">arXiv</a></td></tr>
+<tr><td>GitHub lsdefine/GenericAgent</td><td>소스코드 (MIT)</td><td><a href="https://github.com/lsdefine/GenericAgent" style="color:var(--accent)">GitHub</a></td></tr>
+<tr><td>Garry Tan — Skillify</td><td>실패→스킬, Latent vs Deterministic, 10단계</td><td><a href="https://x.com/garrytan/status/2046876981711769720" style="color:var(--accent)">X</a></td></tr>
+<tr><td>Google DESIGN.md</td><td>에이전트 친화 설계 명세</td><td><a href="https://github.com/google/DESIGN.md" style="color:var(--accent)">GitHub</a></td></tr>
+</table>
+
+<h3>관련 프레임워크</h3>
+<table>
+<tr><th>프레임워크</th><th>특징</th><th>링크</th></tr>
+<tr><td>GBrain</td><td>Skillify 내장 오픈소스 지식 엔진</td><td><a href="https://github.com/garrytan/gbrain" style="color:var(--accent)">GitHub</a></td></tr>
+<tr><td>Hello GenericAgent</td><td>공식 튜토리얼</td><td><a href="https://datawhalechina.github.io/hello-generic-agent/" style="color:var(--accent)">링크</a></td></tr>
+<tr><td>LightMem</td><td>경량 메모리 프레임워크</td><td><a href="https://discuss.pytorch.kr/t/lightmem-llm-ai-agent/8021" style="color:var(--accent)">PyTorchKR</a></td></tr>
+</table>
+
+<h3>학습 로드맵</h3>
+<ol>
+<li><b>이해</b> — 이 교재 정독 + 각 챕터 메모 완료</li>
+<li><b>설치</b> — GenericAgent 로컬 설치 + 간단한 작업 실행</li>
+<li><b>관찰</b> — 에이전트가 스킬을 결정화하는 과정 직접 확인</li>
+<li><b>통합</b> — Skillify 10단계 체크리스트로 결정화된 스킬 검증</li>
+<li><b>설계</b> — DESIGN.md + Agent Card + SSOT 원칙 적용</li>
+<li><b>운영</b> — Agent Identity (신원·권한·감사) 체계 수립</li>
+</ol>
+
+<div class="ch-nav">
+<button class="ch-btn" onclick="goto(10)">← 이전</button>
+<span></span>
+</div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+const TOTAL=12;
+function goto(n){
+  document.querySelectorAll('.chapter').forEach(c=>c.classList.remove('active'));
+  const el=document.getElementById('ch'+n);
+  if(el)el.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach((a,i)=>a.classList.toggle('active',i===n));
+  document.getElementById('progress-fill').style.width=((n/Math.max(TOTAL-1,1))*100)+'%';
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.nav-item').forEach((a,i)=>{a.classList.toggle('active',i===0)});
+</script>
+</body>
+</html>
